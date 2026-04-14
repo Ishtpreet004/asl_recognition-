@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASL Recognition</title>
+
+<style>
+/* ================== COLOR VARIABLES ================== */
+:root {
+    --bg: #0a1f1c;
+    --panel: #12332f;
+    --border: #1f4d47;
+    --accent: #14b8a6;
+    --success: #22c55e;
+    --text: #d1fae5;
+    --subtext: #99f6e4;
+}
+
+/* ================== RESET ================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ================== BODY ================== */
+body {
+    background: var(--bg);
+    font-family: 'Segoe UI', sans-serif;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+}
+
+/* ================== HEADER ================== */
+h1 {
+    margin: 20px 0;
+    color: var(--accent);
+    font-size: 1.5rem;   /* reduced */
+    text-align: center;
+}
+
+/* ================== MAIN ================== */
+.main {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    margin-top: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+/* ================== CAMERA ================== */
+.video-box {
+    width: 100%;
+    max-width: 700px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 30px rgba(20, 184, 166, 0.25);
+}
+
+.video-box img {
+    width: 100%;
+    display: block;
+}
+
+/* ================== FLOATING PANEL ================== */
+.info-panel {
+    position: absolute;
+    right: -60px;              /* adjusted */
+    top: 50%;
+    transform: translateY(-50%);
+    width: 260px;              /* increased */
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 25px;             /* increased */
+    text-align: center;
+    box-shadow: 0 0 20px rgba(0,0,0,0.3);
+}
+
+/* ================== TEXT ================== */
+.info-panel h3 {
+    color: var(--subtext);
+    margin-bottom: 10px;
+    font-size: 0.9rem;         /* reduced */
+}
+
+/* ================== SIGN ================== */
+.prediction-box {
+    font-size: 3.2rem;         /* reduced */
+    color: var(--success);
+    margin: 10px 0;
+}
+
+/* ================== CONFIDENCE ================== */
+.confidence-bar {
+    height: 10px;
+    background: var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.confidence-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+}
+
+.confidence-text {
+    margin-top: 5px;
+    font-size: 0.8rem;         /* reduced */
+    color: var(--subtext);
+}
+
+/* ================== BUTTONS ================== */
+button {
+    width: 100%;
+    padding: 12px;             /* increased */
+    margin-top: 10px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: var(--success);
+}
+
+/* ================== SENTENCE BAR ================== */
+.sentence-bar {
+    margin-top: 25px;
+    width: 90%;
+    max-width: 900px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 15px;
+    text-align: center;
+    font-size: 1rem;           /* reduced */
+}
+
+/* ================== INSTRUCTIONS ================== */
+.instructions {
+    margin-top: 20px;
+    color: var(--subtext);
+    text-align: center;
+}
+
+.instructions p {
+    margin: 4px 0;
+}
+
+.highlight {
+    color: var(--success);
+}
+
+/* ================== RESPONSIVE ================== */
+@media (max-width: 900px) {
+    .info-panel {
+        position: static;
+        transform: none;
+        margin-top: 20px;
+        width: 100%;
+    }
+
+    .main {
+        flex-direction: column;
+        align-items: center;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🤟 ASL Sign Language Recognition</h1>
+
+<div class="main">
+
+    <!-- CAMERA -->
+    <div class="video-box">
+        <img src="{{ url_for('video_feed') }}">
+    </div>
+
+    <!-- FLOATING PANEL -->
+    <div class="info-panel">
+        <h3>Detected</h3>
+        <div class="prediction-box" id="sign">-</div>
+
+        <div class="confidence-bar">
+            <div class="confidence-fill" id="confidence-bar"></div>
+        </div>
+        <div class="confidence-text" id="confidence-text">0%</div>
+
+        <button onclick="addLetter()">➕ Add</button>
+        <button onclick="clearSentence()">🗑️ Clear</button>
+    </div>
+
+</div>
+
+<!-- SENTENCE -->
+<div class="sentence-bar">
+    <div id="sentence">Your sentence will appear here...</div>
+</div>
+
+<!-- INSTRUCTIONS -->
+<div class="instructions">
+    <p>📷 Place your hand inside the <span class="highlight">green box</span></p>
+    <p>🔤 Real-time ASL detection</p>
+</div>
+
+<script>
+
+let sentence = '';
+
+setInterval(() => {
+    fetch('/get_prediction')
+        .then(res => res.json())
+        .then(data => {
+            const sign = data.sign || '-';
+            const confidence = data.confidence || 0;
+
+            document.getElementById('sign').textContent = sign;
+            document.getElementById('confidence-text').textContent = confidence + "%";
+            document.getElementById('confidence-bar').style.width = confidence + "%";
+        });
+}, 500);
+
+function addLetter() {
+    const sign = document.getElementById('sign').textContent;
+
+    if (sign && sign !== '-' && sign !== 'nothing') {
+        if (sign === 'space') sentence += ' ';
+        else if (sign === 'del') sentence = sentence.slice(0, -1);
+        else sentence += sign;
+
+        document.getElementById('sentence').textContent = sentence;
+    }
+}
+
+function clearSentence() {
+    sentence = '';
+    document.getElementById('sentence').textContent = 'Your sentence will appear here...';
+}
+
+</script>
+
+</body>
+</html>
